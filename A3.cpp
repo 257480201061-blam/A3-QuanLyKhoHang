@@ -1,48 +1,41 @@
 #include <iostream>
+#include <string>
 #include <vector>
 #include <memory>
-#include <string>
-#include <stdexcept>
 #include <ctime>
-#include <limits>
-#include <utility>
 #include <sstream>
+#include <utility>
 
 using namespace std;
 
-class LoiKho : public runtime_error {
+class LoiKho {
+private:
+    string thongBao;
 public:
-    explicit LoiKho(const string& thongBao) : runtime_error(thongBao) {}
+    LoiKho(string tb) {
+        thongBao = tb;
+    }
+
+    string getThongBao() const {
+        return thongBao;
+    }
 };
 
-int DocSo(const string& chuoi) {
-    if (chuoi.empty()) {
-        throw LoiKho("Du lieu ngay khong hop le!");
+bool Chuyengay(string s, tm &ngay) {
+    if (s.length() != 10 || s[4] != '-' || s[7] != '-') {
+        return false;
     }
 
-    int giaTri = 0;
-    for (size_t i = 0; i < chuoi.length(); i++) {
-        if (chuoi[i] < '0' || chuoi[i] > '9') {
-            throw LoiKho("Du lieu ngay khong hop le!");
+    for (int i = 0; i < 10; i++) {
+        if (i != 4 && i != 7 && (s[i] < '0' || s[i] > '9')) {
+            return false;
         }
-        giaTri = giaTri * 10 + (chuoi[i] - '0');
-    }
-    return giaTri;
-}
-
-time_t Doingay(const string& ngay) {
-    if (ngay.length() != 10 || ngay[4] != '-' || ngay[7] != '-') {
-        throw LoiKho("Ngay phai co dang yyyy-mm-dd!");
     }
 
-    int nam = DocSo(ngay.substr(0, 4));
-    int thang = DocSo(ngay.substr(5, 2));
-    int ngayTrongThang = DocSo(ngay.substr(8, 2));
-
-    if (nam < 1900 || thang < 1 || thang > 12 ||
-        ngayTrongThang < 1 || ngayTrongThang > 31) {
-        throw LoiKho("Ngay khong hop le!");
-    }
+    int nam = 0, thang = 0, ngayTrongThang = 0;
+    for (int i = 0; i < 4; i++) nam = nam * 10 + s[i] - '0';
+    for (int i = 5; i < 7; i++) thang = thang * 10 + s[i] - '0';
+    for (int i = 8; i < 10; i++) ngayTrongThang = ngayTrongThang * 10 + s[i] - '0';
 
     tm t = {};
     t.tm_year = nam - 1900;
@@ -50,35 +43,39 @@ time_t Doingay(const string& ngay) {
     t.tm_mday = ngayTrongThang;
     t.tm_hour = 12;
 
-    time_t ketQua = mktime(&t);
-    if (ketQua == static_cast<time_t>(-1)) {
-        throw LoiKho("Khong the xu ly ngay nay!");
+    time_t kq = mktime(&t);
+    if (kq == (time_t)-1) return false;
+
+    tm *kiemTra = localtime(&kq);
+    if (kiemTra == NULL) return false;
+
+    if (kiemTra->tm_year != nam - 1900 ||
+        kiemTra->tm_mon != thang - 1 ||
+        kiemTra->tm_mday != ngayTrongThang) {
+        return false;
     }
 
-    tm* kiemTra = localtime(&ketQua);
-    if (kiemTra == nullptr || kiemTra->tm_year != nam - 1900 ||
-        kiemTra->tm_mon != thang - 1 || kiemTra->tm_mday != ngayTrongThang) {
-        throw LoiKho("Ngay khong ton tai!");
-    }
-
-    return ketQua;
+    ngay = t;
+    return true;
 }
 
-int Songayconlai(const string& hanDung) {
-    time_t han = Doingay(hanDung);
-    time_t bayGio = time(nullptr);
-    tm* thongTin = localtime(&bayGio);
-    if (thongTin == nullptr) {
-        throw LoiKho("Khong lay duoc ngay hien tai!");
-    }
+int Songayconlai(string hanDung) {
+    tm han;
+    if (!Chuyengay(hanDung, han)) return -10000;
 
-    tm homNay = *thongTin;
+    time_t bayGio = time(NULL);
+    tm *p = localtime(&bayGio);
+    if (p == NULL) return -10000;
+
+    tm homNay = *p;
     homNay.tm_hour = 12;
     homNay.tm_min = 0;
     homNay.tm_sec = 0;
-    time_t mocHomNay = mktime(&homNay);
 
-    return static_cast<int>(difftime(han, mocHomNay) / 86400.0);
+    time_t mocHomNay = mktime(&homNay);
+    time_t mocHan = mktime(&han);
+
+    return (int)(difftime(mocHan, mocHomNay) / 86400);
 }
 
 class LoHang {
@@ -86,10 +83,12 @@ private:
     int soLuong;
     string ngayNhap;
     string hanDung;
-
 public:
-    LoHang(int sl, const string& ngay, const string& han)
-        : soLuong(sl), ngayNhap(ngay), hanDung(han) {}
+    LoHang(int sl, string ngay, string han) {
+        soLuong = sl;
+        ngayNhap = ngay;
+        hanDung = han;
+    }
 
     int getSoLuong() const {
         return soLuong;
@@ -104,17 +103,16 @@ public:
     }
 
     void Giamsoluong(int sl) {
-        if (sl <= 0 || sl > soLuong) {
-            throw LoiKho("So luong giam khong hop le!");
-        }
-        soLuong -= sl;
+        soLuong = soLuong - sl;
     }
 
     void Xuat() const {
         cout << "So luong: " << soLuong
              << " | Ngay nhap: " << ngayNhap
-             << " | Han dung: "
-             << (hanDung.empty() ? "Khong co" : hanDung) << endl;
+             << " | Han dung: ";
+        if (hanDung == "") cout << "Khong co";
+        else cout << hanDung;
+        cout << endl;
     }
 };
 
@@ -123,20 +121,15 @@ private:
     string maHang;
     string tenHang;
     int mucTonToiThieu;
-    vector<LoHang> loHang;
-
+    vector<LoHang> dsLo;
 public:
-    MatHang(const string& ma, const string& ten, int muc)
-        : maHang(ma), tenHang(ten), mucTonToiThieu(muc) {
-        if (maHang.empty() || tenHang.empty()) {
-            throw LoiKho("Ma hang va ten hang khong duoc de trong!");
-        }
-        if (mucTonToiThieu < 0) {
-            throw LoiKho("Muc ton toi thieu khong duoc am!");
-        }
+    MatHang(string ma, string ten, int muc) {
+        maHang = ma;
+        tenHang = ten;
+        mucTonToiThieu = muc;
     }
 
-    virtual ~MatHang() = default;
+    virtual ~MatHang() {}
 
     string getMa() const {
         return maHang;
@@ -156,51 +149,44 @@ public:
         return false;
     }
 
-    virtual bool Kiemtrahandung(int n) const {
-        (void)n;
+    virtual bool Kiemtrahandung(int) const {
         return false;
     }
 
     int Tinhtonkho() const {
         int tong = 0;
-        for (size_t i = 0; i < loHang.size(); i++) {
-            tong += loHang[i].getSoLuong();
+        for (int i = 0; i < (int)dsLo.size(); i++) {
+            tong = tong + dsLo[i].getSoLuong();
         }
         return tong;
     }
 
-    void Themlohang(int sl, const string& ngay, const string& han) {
-        if (sl <= 0) {
-            throw LoiKho("So luong nhap phai lon hon 0!");
-        }
-        loHang.push_back(LoHang(sl, ngay, han));
+    void Themlohang(int sl, string ngay, string han) {
+        dsLo.push_back(LoHang(sl, ngay, han));
     }
 
     bool Duhang(int sl) const {
-        return sl > 0 && Tinhtonkho() >= sl;
+        return Tinhtonkho() >= sl;
     }
 
     bool Colosaphethan(int n) const {
-        for (size_t i = 0; i < loHang.size(); i++) {
-            if (loHang[i].getSoLuong() > 0 && !loHang[i].getHanDung().empty()) {
-                int conLai = Songayconlai(loHang[i].getHanDung());
-                if (conLai >= 0 && conLai <= n) {
-                    return true;
-                }
+        for (int i = 0; i < (int)dsLo.size(); i++) {
+            if (dsLo[i].getSoLuong() > 0 && dsLo[i].getHanDung() != "") {
+                int conLai = Songayconlai(dsLo[i].getHanDung());
+                if (conLai >= 0 && conLai <= n) return true;
             }
         }
         return false;
     }
 
     void Hienthilosaphethan(int n) const {
-        for (size_t i = 0; i < loHang.size(); i++) {
-            if (loHang[i].getSoLuong() > 0 && !loHang[i].getHanDung().empty()) {
-                int conLai = Songayconlai(loHang[i].getHanDung());
+        for (int i = 0; i < (int)dsLo.size(); i++) {
+            if (dsLo[i].getSoLuong() > 0 && dsLo[i].getHanDung() != "") {
+                int conLai = Songayconlai(dsLo[i].getHanDung());
                 if (conLai >= 0 && conLai <= n) {
-                    cout << "Mat hang: " << tenHang
-                         << " | Ma: " << maHang << " | ";
-                    loHang[i].Xuat();
-                    cout << "Con " << conLai << " ngay den han.\n";
+                    cout << "Mat hang: " << tenHang << " | Ma: " << maHang << endl;
+                    dsLo[i].Xuat();
+                    cout << "Con " << conLai << " ngay den han." << endl;
                 }
             }
         }
@@ -208,18 +194,16 @@ public:
 
     void Xuathang(int sl) {
         if (!Duhang(sl)) {
-            throw LoiKho("So luong ton kho khong du de xuat!");
+            throw LoiKho("So luong ton kho khong du!");
         }
 
         int conCanXuat = sl;
-        for (size_t i = 0; i < loHang.size() && conCanXuat > 0; i++) {
-            int lay = loHang[i].getSoLuong();
-            if (lay > conCanXuat) {
-                lay = conCanXuat;
-            }
+        for (int i = 0; i < (int)dsLo.size() && conCanXuat > 0; i++) {
+            int lay = dsLo[i].getSoLuong();
+            if (lay > conCanXuat) lay = conCanXuat;
             if (lay > 0) {
-                loHang[i].Giamsoluong(lay);
-                conCanXuat -= lay;
+                dsLo[i].Giamsoluong(lay);
+                conCanXuat = conCanXuat - lay;
             }
         }
     }
@@ -230,55 +214,49 @@ public:
         cout << "Loai hang: " << Loaihang() << endl;
         cout << "Ton kho: " << Tinhtonkho() << endl;
         cout << "Muc ton toi thieu: " << mucTonToiThieu << endl;
-        cout << "Cac lo hang:\n";
+        cout << "Danh sach lo hang:" << endl;
 
-        bool coLo = false;
-        for (size_t i = 0; i < loHang.size(); i++) {
-            if (loHang[i].getSoLuong() > 0) {
-                loHang[i].Xuat();
-                coLo = true;
-            }
-        }
-        if (!coLo) {
-            cout << "Chua co lo hang con ton.\n";
+        if (dsLo.empty()) cout << "Chua co lo hang nao." << endl;
+        for (int i = 0; i < (int)dsLo.size(); i++) {
+            if (dsLo[i].getSoLuong() > 0) dsLo[i].Xuat();
         }
     }
 };
 
 class MatHangThuong : public MatHang {
 public:
-    MatHangThuong(const string& ma, const string& ten, int muc)
+    MatHangThuong(string ma, string ten, int muc)
         : MatHang(ma, ten, muc) {}
 
-    string Loaihang() const override {
+    string Loaihang() const {
         return "Hang thuong";
     }
 };
 
 class MatHangDeHong : public MatHangThuong {
 public:
-    MatHangDeHong(const string& ma, const string& ten, int muc)
+    MatHangDeHong(string ma, string ten, int muc)
         : MatHangThuong(ma, ten, muc) {}
 
-    string Loaihang() const override {
+    string Loaihang() const {
         return "Hang de hong";
     }
 
-    bool Canhandung() const override {
+    bool Canhandung() const {
         return true;
     }
 
-    bool Kiemtrahandung(int n) const override {
+    bool Kiemtrahandung(int n) const {
         return Colosaphethan(n);
     }
 };
 
 class ThucPhamLanh : public MatHangDeHong {
 public:
-    ThucPhamLanh(const string& ma, const string& ten, int muc)
+    ThucPhamLanh(string ma, string ten, int muc)
         : MatHangDeHong(ma, ten, muc) {}
 
-    string Loaihang() const override {
+    string Loaihang() const {
         return "Thuc pham lanh";
     }
 };
@@ -295,298 +273,245 @@ protected:
     string lyDo;
     string khachHang;
     string loaiPhieu;
-
 public:
-    Phieu(const string& loai, const string& maP, const string& maMH,
-          int sl, const string& ng, const string& hsd = "",
-          const string& ld = "", const string& khach = "")
-        : maPhieu(maP), maHang(maMH), soLuong(sl), ngay(ng),
-          hanDung(hsd), lyDo(ld), khachHang(khach), loaiPhieu(loai) {}
-
-    virtual ~Phieu() = default;
-
-    string getThongTin() const {
-        string info = "[" + loaiPhieu + "] Ma phieu: " + maPhieu
-                    + " | Ma hang: " + maHang
-                    + " | SL: " + to_string(soLuong)
-                    + " | Ngay: " + ngay;
-        if (!hanDung.empty()) info += " | HSD: " + hanDung;
-        if (!lyDo.empty()) info += " | Ly do: " + lyDo;
-        if (!khachHang.empty()) info += " | Khach hang: " + khachHang;
-        return info;
+    Phieu(string loai, string maP, string maMH, int sl,
+          string ng, string hsd = "", string ld = "", string khach = "") {
+        loaiPhieu = loai;
+        maPhieu = maP;
+        maHang = maMH;
+        soLuong = sl;
+        ngay = ng;
+        hanDung = hsd;
+        lyDo = ld;
+        khachHang = khach;
     }
 
-    virtual unique_ptr<Phieu> Clone() const = 0;
+    virtual ~Phieu() {}
 
-    void Xuly(Kho& kho);
+    string getThongTin() const {
+        string s = loaiPhieu + " | Ma phieu: " + maPhieu +
+                   " | Ma hang: " + maHang +
+                   " | So luong: " + to_string(soLuong) +
+                   " | Ngay: " + ngay;
+        if (hanDung != "") s = s + " | Han dung: " + hanDung;
+        if (lyDo != "") s = s + " | Ly do: " + lyDo;
+        if (khachHang != "") s = s + " | Khach hang: " + khachHang;
+        return s;
+    }
 
-protected:
-    virtual void Kiemtrahople(Kho& kho) = 0;
-    virtual void Capnhatton(Kho& kho) = 0;
-    virtual void Ghinhatky(Kho& kho);
+    void Xuly(Kho &kho);
+
+    virtual void Kiemtrahople(Kho &kho) = 0;
+    virtual void Capnhatton(Kho &kho) = 0;
+    virtual void Ghinhatky() = 0;
 };
 
 class PhieuNhap : public Phieu {
 public:
-    PhieuNhap(const string& maP, const string& maMH, int sl,
-              const string& ng, const string& hsd)
-        : Phieu("NHAP", maP, maMH, sl, ng, hsd) {}
+    PhieuNhap(string maP, string maMH, int sl, string ng, string hsd)
+        : Phieu("PHIEU NHAP", maP, maMH, sl, ng, hsd) {}
 
-    unique_ptr<Phieu> Clone() const override;
-
-protected:
-    void Kiemtrahople(Kho& kho) override;
-    void Capnhatton(Kho& kho) override;
+    void Kiemtrahople(Kho &kho);
+    void Capnhatton(Kho &kho);
+    void Ghinhatky();
 };
 
 class PhieuXuat : public Phieu {
 public:
-    PhieuXuat(const string& maP, const string& maMH, int sl,
-              const string& ng, const string& loai = "XUAT BAN",
-              const string& ld = "", const string& khach = "")
-        : Phieu(loai, maP, maMH, sl, ng, "", ld, khach) {}
+    PhieuXuat(string maP, string maMH, int sl, string ng, string khach = "")
+        : Phieu("PHIEU XUAT", maP, maMH, sl, ng, "", "", khach) {}
 
-    unique_ptr<Phieu> Clone() const override;
-
-protected:
-    void Kiemtrahople(Kho& kho) override;
-    void Capnhatton(Kho& kho) override;
+    void Kiemtrahople(Kho &kho);
+    void Capnhatton(Kho &kho);
+    void Ghinhatky();
 };
 
 class PhieuXuatHuy : public PhieuXuat {
 public:
-    PhieuXuatHuy(const string& maP, const string& maMH, int sl,
-                 const string& ng, const string& ld)
-        : PhieuXuat(maP, maMH, sl, ng, "XUAT HUY", ld) {}
+    PhieuXuatHuy(string maP, string maMH, int sl, string ng, string ld)
+        : PhieuXuat(maP, maMH, sl, ng) {
+        loaiPhieu = "PHIEU XUAT HUY";
+        lyDo = ld;
+    }
 
-    unique_ptr<Phieu> Clone() const override;
-
-protected:
-    void Kiemtrahople(Kho& kho) override;
+    void Kiemtrahople(Kho &kho);
+    void Capnhatton(Kho &kho);
+    void Ghinhatky();
 };
 
 class Kho {
 private:
-    vector<unique_ptr<MatHang>> dsMatHang;
-    vector<unique_ptr<Phieu>> nhatKy;
-
+    vector<unique_ptr<MatHang> > dsMatHang;
+    vector<unique_ptr<Phieu> > dsPhieu;
 public:
     void Themmathang(unique_ptr<MatHang> mh) {
-        if (!mh) {
-            throw LoiKho("Mat hang khong hop le!");
-        }
-        if (Timmathang(mh->getMa()) != nullptr) {
-            throw LoiKho("Ma mat hang da ton tai!");
+        for (int i = 0; i < (int)dsMatHang.size(); i++) {
+            if (dsMatHang[i]->getMa() == mh->getMa()) {
+                throw LoiKho("Ma mat hang da ton tai!");
+            }
         }
         dsMatHang.push_back(move(mh));
     }
 
-    MatHang* Timmathang(const string& ma) {
-        for (size_t i = 0; i < dsMatHang.size(); i++) {
-            if (dsMatHang[i]->getMa() == ma) {
-                return dsMatHang[i].get();
-            }
+    MatHang* Timmathang(string ma) {
+        for (int i = 0; i < (int)dsMatHang.size(); i++) {
+            if (dsMatHang[i]->getMa() == ma) return dsMatHang[i].get();
         }
-        return nullptr;
+        return NULL;
     }
 
-    const MatHang* Timmathang(const string& ma) const {
-        for (size_t i = 0; i < dsMatHang.size(); i++) {
-            if (dsMatHang[i]->getMa() == ma) {
-                return dsMatHang[i].get();
-            }
-        }
-        return nullptr;
-    }
-
-    int Laytonkho(const string& ma) const {
-        const MatHang* mh = Timmathang(ma);
-        if (mh == nullptr) {
-            throw LoiKho("Khong tim thay ma mat hang!");
-        }
+    int Laytonkho(string ma) {
+        MatHang *mh = Timmathang(ma);
+        if (mh == NULL) throw LoiKho("Khong tim thay mat hang!");
         return mh->Tinhtonkho();
     }
 
-    void Themlohang(const string& ma, int sl,
-                    const string& ngayNhap, const string& han) {
-        MatHang* mh = Timmathang(ma);
-        if (mh == nullptr) {
-            throw LoiKho("Khong tim thay ma mat hang!");
-        }
-        mh->Themlohang(sl, ngayNhap, han);
+    void Themlohang(string ma, int sl, string ngay, string han) {
+        MatHang *mh = Timmathang(ma);
+        if (mh == NULL) throw LoiKho("Khong tim thay mat hang!");
+        mh->Themlohang(sl, ngay, han);
     }
 
-    void Trutonkho(const string& ma, int sl) {
-        MatHang* mh = Timmathang(ma);
-        if (mh == nullptr) {
-            throw LoiKho("Khong tim thay ma mat hang!");
-        }
-        if (!mh->Duhang(sl)) {
-            throw LoiKho("So luong ton kho khong du de xuat!");
-        }
+    void Trutonkho(string ma, int sl) {
+        MatHang *mh = Timmathang(ma);
+        if (mh == NULL) throw LoiKho("Khong tim thay mat hang!");
         mh->Xuathang(sl);
     }
 
-    void Ghinhatky(unique_ptr<Phieu> phieu) {
-        if (phieu) {
-            cout << "-> Da ghi nhat ky: " << phieu->getThongTin() << endl;
-            nhatKy.push_back(move(phieu));
-        }
+    void Themphieu(unique_ptr<Phieu> p) {
+        dsPhieu.push_back(move(p));
     }
 
-    void Xemtonkho() const {
-        cout << "\nDANH SACH TON KHO \n";
+    void Xemtonkho() {
+        cout << endl << "DANH SACH TON KHO" << endl;
         if (dsMatHang.empty()) {
-            cout << "Kho chua co mat hang!\n";
+            cout << "Kho chua co mat hang!" << endl;
             return;
         }
-        for (size_t i = 0; i < dsMatHang.size(); i++) {
-            cout << "\nMat hang thu " << i + 1 << ":\n";
+        for (int i = 0; i < (int)dsMatHang.size(); i++) {
+            cout << endl << "Mat hang thu " << i + 1 << endl;
             dsMatHang[i]->Xuatthongtin();
         }
     }
 
-    void Canhbaotonthap() const {
-        cout << "\nCANH BAO TON KHO THAP \n";
-        bool coCanhBao = false;
-        for (size_t i = 0; i < dsMatHang.size(); i++) {
+    void Canhbaotonthap() {
+        cout << endl << "CANH BAO TON KHO THAP" << endl;
+        bool co = false;
+        for (int i = 0; i < (int)dsMatHang.size(); i++) {
             int ton = dsMatHang[i]->Tinhtonkho();
             int muc = dsMatHang[i]->getMucTon();
             if (ton < muc) {
-                cout << "Mat hang: " << dsMatHang[i]->getTen()
+                cout << dsMatHang[i]->getTen()
                      << " | Ma: " << dsMatHang[i]->getMa()
-                     << " | Ton kho: " << ton
+                     << " | Ton: " << ton
                      << " | Muc toi thieu: " << muc << endl;
-                coCanhBao = true;
+                co = true;
             }
         }
-        if (!coCanhBao) {
-            cout << "Khong co mat hang ton kho thap!\n";
-        }
+        if (!co) cout << "Khong co mat hang ton thap!" << endl;
     }
 
-    void Canhbaosaphethan(int n) const {
-        if (n < 0) {
-            throw LoiKho("So ngay canh bao khong duoc am!");
-        }
-        cout << "\nCANH BAO SAP HET HAN \n";
-        bool coCanhBao = false;
-        for (size_t i = 0; i < dsMatHang.size(); i++) {
+    void Canhbaosaphethan(int n) {
+        cout << endl << "CANH BAO SAP HET HAN" << endl;
+        bool co = false;
+        for (int i = 0; i < (int)dsMatHang.size(); i++) {
             if (dsMatHang[i]->Kiemtrahandung(n)) {
                 dsMatHang[i]->Hienthilosaphethan(n);
-                coCanhBao = true;
+                co = true;
             }
         }
-        if (!coCanhBao) {
-            cout << "Khong co hang sap het han trong " << n << " ngay toi!\n";
-        }
+        if (!co) cout << "Khong co hang sap het han trong " << n << " ngay toi." << endl;
     }
 
-    void Xemnhatky() const {
-        cout << "\nNHAT KY KHO \n";
-        if (nhatKy.empty()) {
-            cout << "Chua co giao dich nao trong nhat ky.\n";
+    void Xemnhatky() {
+        cout << endl << "NHAT KY KHO" << endl;
+        if (dsPhieu.empty()) {
+            cout << "Chua co giao dich nao." << endl;
             return;
         }
-        for (size_t i = 0; i < nhatKy.size(); i++) {
-            cout << i + 1 << ". " << nhatKy[i]->getThongTin() << endl;
+        for (int i = 0; i < (int)dsPhieu.size(); i++) {
+            cout << i + 1 << ". " << dsPhieu[i]->getThongTin() << endl;
         }
     }
 };
 
-void Phieu::Xuly(Kho& kho) {
+void Phieu::Xuly(Kho &kho) {
     Kiemtrahople(kho);
     Capnhatton(kho);
-    Ghinhatky(kho);
+    Ghinhatky();
 }
 
-void Phieu::Ghinhatky(Kho& kho) {
-    kho.Ghinhatky(Clone());
-}
+void PhieuNhap::Kiemtrahople(Kho &kho) {
+    if (soLuong <= 0) throw LoiKho("So luong nhap phai lon hon 0!");
 
-unique_ptr<Phieu> PhieuNhap::Clone() const {
-    return unique_ptr<Phieu>(new PhieuNhap(*this));
-}
+    tm t;
+    if (!Chuyengay(ngay, t)) throw LoiKho("Ngay nhap khong hop le!");
 
-unique_ptr<Phieu> PhieuXuat::Clone() const {
-    return unique_ptr<Phieu>(new PhieuXuat(*this));
-}
+    MatHang *mh = kho.Timmathang(maHang);
+    if (mh == NULL) throw LoiKho("Khong tim thay mat hang!");
 
-unique_ptr<Phieu> PhieuXuatHuy::Clone() const {
-    return unique_ptr<Phieu>(new PhieuXuatHuy(*this));
-}
-
-void PhieuNhap::Kiemtrahople(Kho& kho) {
-    if (soLuong <= 0) {
-        throw LoiKho("So luong nhap phai lon hon 0!");
+    if (mh->Canhandung()) {
+        if (hanDung == "") throw LoiKho("Mat hang de hong phai co han dung!");
     }
 
-    MatHang* mh = kho.Timmathang(maHang);
-    if (mh == nullptr) {
-        throw LoiKho("Khong tim thay ma mat hang!");
-    }
-
-    time_t ngayNhap = Doingay(ngay);
-
-    if (mh->Canhandung() && hanDung.empty()) {
-        throw LoiKho("Mat hang de hong phai co han dung!");
-    }
-
-    if (!hanDung.empty()) {
-        time_t han = Doingay(hanDung);
-        if (difftime(han, ngayNhap) < 0) {
+    if (hanDung != "") {
+        tm h;
+        if (!Chuyengay(hanDung, h)) throw LoiKho("Han dung khong hop le!");
+        if (difftime(mktime(&h), mktime(&t)) < 0) {
             throw LoiKho("Han dung khong duoc truoc ngay nhap!");
         }
     }
 }
 
-void PhieuNhap::Capnhatton(Kho& kho) {
+void PhieuNhap::Capnhatton(Kho &kho) {
     kho.Themlohang(maHang, soLuong, ngay, hanDung);
 }
 
-void PhieuXuat::Kiemtrahople(Kho& kho) {
-    if (soLuong <= 0) {
-        throw LoiKho("So luong xuat ban phai lon hon 0!");
-    }
-    Doingay(ngay);
-
-    MatHang* mh = kho.Timmathang(maHang);
-    if (mh == nullptr) {
-        throw LoiKho("Khong tim thay ma mat hang!");
-    }
-
-    int tonHienTai = kho.Laytonkho(maHang);
-    if (tonHienTai < soLuong) {
-        throw LoiKho("So luong ton kho khong du de xuat! Hien con: "
-                     + to_string(tonHienTai));
-    }
+void PhieuNhap::Ghinhatky() {
+    cout << "Da lap phieu nhap: " << getThongTin() << endl;
 }
 
-void PhieuXuat::Capnhatton(Kho& kho) {
+void PhieuXuat::Kiemtrahople(Kho &kho) {
+    if (soLuong <= 0) throw LoiKho("So luong xuat phai lon hon 0!");
+
+    tm t;
+    if (!Chuyengay(ngay, t)) throw LoiKho("Ngay lap phieu khong hop le!");
+
+    int ton = kho.Laytonkho(maHang);
+    if (ton < soLuong) throw LoiKho("So luong trong kho khong du!");
+}
+
+void PhieuXuat::Capnhatton(Kho &kho) {
     kho.Trutonkho(maHang, soLuong);
 }
 
-void PhieuXuatHuy::Kiemtrahople(Kho& kho) {
-    if (lyDo.empty()) {
-        throw LoiKho("Ly do xuat huy khong duoc de trong!");
-    }
+void PhieuXuat::Ghinhatky() {
+    cout << "Da lap phieu xuat: " << getThongTin() << endl;
+}
+
+void PhieuXuatHuy::Kiemtrahople(Kho &kho) {
+    if (lyDo == "") throw LoiKho("Ly do xuat huy khong duoc de trong!");
     PhieuXuat::Kiemtrahople(kho);
+}
+
+void PhieuXuatHuy::Capnhatton(Kho &kho) {
+    kho.Trutonkho(maHang, soLuong);
+}
+
+void PhieuXuatHuy::Ghinhatky() {
+    cout << "Da lap phieu xuat huy: " << getThongTin() << endl;
 }
 
 class PhieuFactory {
 public:
-    static unique_ptr<Phieu> Taophieu(int loai, const string& maP,
-                                      const string& maMH, int sl,
-                                      const string& ngay,
-                                      const string& han = "",
-                                      const string& lyDo = "",
-                                      const string& khach = "") {
+    static unique_ptr<Phieu> Taophieu(int loai, string maP, string maMH,
+                                     int sl, string ngay, string han,
+                                     string lyDo, string khach) {
         if (loai == 1) {
             return unique_ptr<Phieu>(new PhieuNhap(maP, maMH, sl, ngay, han));
         }
         if (loai == 2) {
-            return unique_ptr<Phieu>(new PhieuXuat(maP, maMH, sl, ngay,
-                                                  "XUAT BAN", "", khach));
+            return unique_ptr<Phieu>(new PhieuXuat(maP, maMH, sl, ngay, khach));
         }
         if (loai == 3) {
             return unique_ptr<Phieu>(new PhieuXuatHuy(maP, maMH, sl, ngay, lyDo));
@@ -595,47 +520,39 @@ public:
     }
 };
 
-string Nhapdong(const string& thongBao, bool choPhepTrong = false) {
+string Nhapdong(string thongBao, bool choTrong = false) {
     string s;
-    while (true) {
+    do {
         cout << thongBao;
         getline(cin, s);
-        if (choPhepTrong || !s.empty()) {
-            return s;
-        }
-        cout << "Du lieu khong duoc de trong! Vui long nhap lai.\n";
-    }
+        if (choTrong || s != "") return s;
+        cout << "Khong duoc de trong! Nhap lai." << endl;
+    } while (true);
 }
 
-int Nhapsonguyen(const string& thongBao, int nhoNhat = 0) {
+int Nhapsonguyen(string thongBao, int nhoNhat = 0) {
     string s;
-    while (true) {
+    int x;
+    char kyTu;
+    do {
         cout << thongBao;
         getline(cin, s);
-
         stringstream ss(s);
-        int x;
-        char kyTu;
-
-        if ((ss >> x) && !(ss >> kyTu) && x >= nhoNhat) {
-            return x;
-        }
-
-        cout << "Du lieu khong hop le! Vui long nhap lai.\n";
-    }
+        if ((ss >> x) && !(ss >> kyTu) && x >= nhoNhat) return x;
+        cout << "Du lieu khong hop le! Nhap lai." << endl;
+    } while (true);
 }
 
-void Themmathang(Kho& kho) {
-    cout << "\nTHEM MAT HANG \n";
-    string ma = Nhapdong("Nhap ma mat hang: ");
-    string ten = Nhapdong("Nhap ten mat hang: ");
+void Themmathang(Kho &kho) {
+    cout << endl << "THEM MAT HANG" << endl;
+    string ma = Nhapdong("Nhap ma hang: ");
+    string ten = Nhapdong("Nhap ten hang: ");
     int muc = Nhapsonguyen("Nhap muc ton toi thieu: ", 0);
 
-    cout << "Chon loai mat hang:\n";
-    cout << "1. Hang thuong\n";
-    cout << "2. Hang de hong\n";
-    cout << "3. Thuc pham lanh\n";
-    int loai = Nhapsonguyen("Lua chon: ", 1);
+    cout << "1. Hang thuong" << endl;
+    cout << "2. Hang de hong" << endl;
+    cout << "3. Thuc pham lanh" << endl;
+    int loai = Nhapsonguyen("Chon loai hang: ", 1);
 
     if (loai == 1) {
         kho.Themmathang(unique_ptr<MatHang>(new MatHangThuong(ma, ten, muc)));
@@ -647,64 +564,52 @@ void Themmathang(Kho& kho) {
         throw LoiKho("Loai mat hang khong hop le!");
     }
 
-    cout << "Them mat hang thanh cong!\n";
+    cout << "Them mat hang thanh cong!" << endl;
 }
 
-void Lapphieu(Kho& kho, int loai) {
-    cout << "\nLAP PHIEU ";
-    if (loai == 1) cout << "NHAP";
-    else if (loai == 2) cout << "XUAT BAN";
-    else cout << "XUAT HUY";
-    cout << " \n";
-
+void Lapphieu(Kho &kho, int loai) {
     string maP = Nhapdong("Nhap ma phieu: ");
     string maMH = Nhapdong("Nhap ma mat hang: ");
     int sl = Nhapsonguyen("Nhap so luong: ", 1);
     string ngay = Nhapdong("Nhap ngay lap (yyyy-mm-dd): ");
-    string han, lyDo, khach;
+    string han = "", lyDo = "", khach = "";
 
     if (loai == 1) {
-        MatHang* mh = kho.Timmathang(maMH);
-        if (mh != nullptr && mh->Canhandung()) {
+        MatHang *mh = kho.Timmathang(maMH);
+        if (mh != NULL && mh->Canhandung()) {
             han = Nhapdong("Nhap han dung (yyyy-mm-dd): ");
         } else {
             han = Nhapdong("Nhap han dung (bo trong neu khong co): ", true);
         }
     }
 
-    if (loai == 2) {
-        khach = Nhapdong("Nhap ten khach hang: ");
-    }
+    if (loai == 2) khach = Nhapdong("Nhap ten khach hang: ");
+    if (loai == 3) lyDo = Nhapdong("Nhap ly do xuat huy: ");
 
-    if (loai == 3) {
-        lyDo = Nhapdong("Nhap ly do xuat huy: ");
-    }
-
-    unique_ptr<Phieu> p = PhieuFactory::Taophieu(loai, maP, maMH, sl,
-                                                 ngay, han, lyDo, khach);
+    unique_ptr<Phieu> p = PhieuFactory::Taophieu(loai, maP, maMH, sl, ngay, han, lyDo, khach);
     p->Xuly(kho);
-    cout << "Lap phieu thanh cong!\n";
+    kho.Themphieu(move(p));
+    cout << "Lap phieu thanh cong!" << endl;
 }
 
 void Hienthimenu() {
-    cout << "\nQUAN LY KHO HANG \n";
-    cout << "1. Them mat hang\n";
-    cout << "2. Lap phieu nhap\n";
-    cout << "3. Lap phieu xuat ban\n";
-    cout << "4. Lap phieu xuat huy\n";
-    cout << "5. Xem ton kho\n";
-    cout << "6. Canh bao ton kho thap\n";
-    cout << "7. Canh bao hang sap het han\n";
-    cout << "8. Xem nhat ky kho\n";
-    cout << "0. Thoat\n";
+    cout << endl << "QUAN LY KHO HANG" << endl;
+    cout << "1. Them mat hang" << endl;
+    cout << "2. Lap phieu nhap" << endl;
+    cout << "3. Lap phieu xuat ban" << endl;
+    cout << "4. Lap phieu xuat huy" << endl;
+    cout << "5. Xem ton kho" << endl;
+    cout << "6. Canh bao ton kho thap" << endl;
+    cout << "7. Canh bao hang sap het han" << endl;
+    cout << "8. Xem nhat ky kho" << endl;
+    cout << "0. Thoat" << endl;
 }
 
-void Chaymenu(Kho& kho) {
+void Chaymenu(Kho &kho) {
     int chon;
     do {
         Hienthimenu();
         chon = Nhapsonguyen("Nhap lua chon: ", 0);
-
         try {
             switch (chon) {
                 case 1:
@@ -726,7 +631,7 @@ void Chaymenu(Kho& kho) {
                     kho.Canhbaotonthap();
                     break;
                 case 7: {
-                    int n = Nhapsonguyen("Canh bao truoc bao nhieu ngay? ", 0);
+                    int n = Nhapsonguyen("Canh bao truoc bao nhieu ngay: ", 0);
                     kho.Canhbaosaphethan(n);
                     break;
                 }
@@ -734,13 +639,13 @@ void Chaymenu(Kho& kho) {
                     kho.Xemnhatky();
                     break;
                 case 0:
-                    cout << "Da thoat chuong trinh!\n";
+                    cout << "Da thoat chuong trinh!" << endl;
                     break;
                 default:
-                    cout << "Lua chon khong hop le!\n";
+                    cout << "Lua chon khong hop le!" << endl;
             }
-        } catch (const exception& e) {
-            cout << "Loi: " << e.what() << endl;
+        } catch (LoiKho e) {
+            cout << "Loi: " << e.getThongBao() << endl;
         }
     } while (chon != 0);
 }
