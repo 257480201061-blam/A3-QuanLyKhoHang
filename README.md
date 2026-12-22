@@ -1,103 +1,25 @@
-#include <iostream>
-#include <vector>
-#include <memory>
-#include <string>
-#include <stdexcept> 
+File chạy chính là A3.cpp, bật ISO C++11 trên Dev-C++ 5.11 
+Chú thích các file rời kia là module đóng góp ban đầu của từng bạn không phải là bài nộp hoàn chỉnh tuyệt đối!
 
-using namespace std;
+## Cài đặt & Chạy nhanh
 
-class Kho {}; 
+```bash
+git clone https://github.com/257480201061-blam/A3-QuanLyKhoHang.git
+cd A3-QuanLyKhoHang
+g++ -std=c++11 -Wall -Wextra A3.cpp -o quanlykho
+./quanlykho   # Windows: quanlykho.exe
+```
 
-class Phieu {
-protected:
-    string maHang;
-    int soLuong;
-    string ngay;
-    string hanDung;
-    string lyDo;
-    string loaiPhieu;
+> **Lưu ý:** Chỉ cần biên dịch duy nhất tệp `A3.cpp`. Các tệp `.cpp` / `.h` còn lại là module lưu lại từ quá trình chia nhánh làm việc nhóm.
 
-public:
-    
-    Phieu(string loai, string ma, int sl, string ng, string hsd = "", string ld = "")
-        : maHang(ma), soLuong(sl), ngay(ng), hanDung(hsd), lyDo(ld), loaiPhieu(loai) {}
+---
 
-    virtual ~Phieu() = default;
+## Thành viên thực hiện
 
-    string getThongTin() const {
-        string info = "[" + loaiPhieu + "] Ma: " + maHang
-                    + " | SL: " + to_string(soLuong)
-                    + " | Ngay: " + ngay;
-        if (!hanDung.empty()) info += " | HSD: " + hanDung;
-        if (!lyDo.empty())    info += " | Ly do: " + lyDo;
-        return info;
-    }
-
-    
-    void xuLy(Kho& kho) {
-        kiemTraHopLe(kho);
-        capNhatTon(kho);
-        ghiNhatKy(kho);
-    }
-
-protected:
-    virtual void kiemTraHopLe(Kho& kho) = 0;
-    virtual void capNhatTon(Kho& kho) = 0;
-    virtual void ghiNhatKy(Kho& kho) {
-        cout << "-> Da ghi nhat ky: " << getThongTin() << "\n";
-    }
-};
-
-
-class PhieuNhap : public Phieu {
-public:
-    PhieuNhap(string ma, int sl, string ng, string hsd)
-        : Phieu("NHAP", ma, sl, ng, hsd) {}
-protected:
-    void kiemTraHopLe(Kho& kho) override {}
-    void capNhatTon(Kho& kho) override {}
-};
-
-
-class PhieuXuat : public Phieu {
-public:
-    PhieuXuat(string ma, int sl, string ng, string loai = "XUAT BAN", string ld = "")
-        : Phieu(loai, ma, sl, ng, "", ld) {}
-protected:
-    void kiemTraHopLe(Kho& kho) override {}
-    void capNhatTon(Kho& kho) override {}
-};
-
-class PhieuXuatHuy : public PhieuXuat {
-public:
-    PhieuXuatHuy(string ma, int sl, string ng, string ld)
-        : PhieuXuat(ma, sl, ng, "XUAT HUY", ld) {}
-protected:
-    void capNhatTon(Kho& kho) override {}
-};
-
-
-class PhieuFactory {
-public:
-    static unique_ptr<Phieu> taoPhieu(int loai, string ma, int sl, string ng, string hsd = "", string ld = "") {
-        if (loai == 1) return unique_ptr<Phieu>(new PhieuNhap(ma, sl, ng, hsd));
-        if (loai == 2) return unique_ptr<Phieu>(new PhieuXuat(ma, sl, ng));
-        if (loai == 3) return unique_ptr<Phieu>(new PhieuXuatHuy(ma, sl, ng, ld));
-        throw runtime_error("Loai phieu khong hop le!");
-    }
-};
-
-void ghiVaoNhatKy(vector<unique_ptr<Phieu>>& nhatKy, unique_ptr<Phieu> phieu) {
-    nhatKy.push_back(move(phieu));
-}
-
-void xemNhatKy(const vector<unique_ptr<Phieu>>& nhatKy) {
-    cout << "\n--- NHAT KY KHO ---\n";
-    if (nhatKy.empty()) {
-        cout << "Chua co giao dich nao trong nhat ky.\n";
-        return;
-    }
-    for (size_t i = 0; i < nhatKy.size(); ++i) {
-        cout << i + 1 << ". " << nhatKy[i]->getThongTin() << "\n";
-    }
-}
+| Thành viên | Phụ trách |
+| :--- | :--- |
+| **Bảo Lâm** | Quản lý repo, lớp `MatHang`, tích hợp bản hoàn chỉnh (`A3.cpp`) |
+| **KIM CHI** | Thiết kế lớp `Phieu`, `PhieuFactory` và nhật ký kho |
+| **Thu Uyên** | Quản lý kho, lô hàng và phiếu nhập (`a3.2.cpp`) |
+| **Tạ Phương Thảo** | Module `PhieuXuat` và `PhieuXuatHuy` |
+| **Đào Hương Linh** | Module menu và cảnh báo tồn kho / hết hạn (`menu.cpp`) |
